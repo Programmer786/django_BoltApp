@@ -96,3 +96,20 @@ class Note(models.Model):
 
     def __str__(self):
         return self.get_type_display()
+
+class HRAccount(models.Model):
+    """Marks a Human Resources account: sees every city's records like an admin
+    but can change nothing (enforced by base.hr.HRViewOnlyMiddleware).
+
+    The user itself stays a plain employee in the database, so if this row is
+    ever lost the account falls back to employee access, never to admin.
+    """
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='hr_account')
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'HR account'
+
+    def __str__(self):
+        return f'HR: {self.user.username}'

@@ -363,7 +363,7 @@
             </div>
             {% endif %}
 
-            {% if user.is_superuser or user.is_staff %}
+            {% if user.is_staff or user.is_superuser and not user.is_hr %}
             <div class="menu-divider"></div>
             <div class="menu-header">Settings</div>
             <div class="menu-item {% if sidebar_active == 'manage_accounts' %}active{% endif %}">
@@ -373,7 +373,7 @@
                 </a>
             </div>
             {% endif %}
-            {% if user.is_superuser %}
+            {% if user.is_superuser and not user.is_hr %}
             <div class="menu-item {% if sidebar_active == 'manage_notes' %}active{% endif %}">
                 <a href="{% url 'manage_notes' %}" class="menu-link">
                     <span class="menu-icon"><i class="fa fa-sticky-note text-dark"></i></span>
@@ -394,7 +394,7 @@
             </div>
             {% endif %}
 
-            {% if user.is_superuser %}
+            {% if user.is_superuser and not user.is_hr %}
             <div class="menu-divider"></div>
             <div class="menu-header">WhatsApp</div>
             <div class="menu-item has-sub {% if sidebar_active == 'whatsapp_send' or sidebar_active == 'whatsapp_contacts' %}active{% endif %}">

@@ -50,8 +50,10 @@ def can_manage_record(user, record):
     True if `user` may perform a privileged workflow action (approve,
     reject, cancel, hold, unhold, activate) on `record`. Superusers: yes.
     Managers: only for their own city. Regular employees: never, even for
-    their own records — approval is a manager/admin action.
+    their own records — approval is a manager/admin action. HR: never.
     """
+    if getattr(user, 'is_hr', False):
+        return False
     if getattr(user, 'is_superuser', False):
         return True
     manager_city = get_manager_city(user)
@@ -69,6 +71,8 @@ def can_edit_amounts(user, record=None):
     Call with `record` on save (enforces the city check); call without it to
     decide whether to render the cells as editable at all.
     """
+    if getattr(user, 'is_hr', False):  # HR is view only
+        return False
     if getattr(user, 'is_superuser', False):
         return True
     if not getattr(user, 'is_staff', False):
@@ -92,6 +96,8 @@ def can_approve_reject(user, record=None):
     submission; call without it to decide whether to render the
     Approve/Reject controls at all.
     """
+    if getattr(user, 'is_hr', False):  # HR is view only
+        return False
     if getattr(user, 'is_superuser', False):
         return True
     if not getattr(user, 'is_staff', False):

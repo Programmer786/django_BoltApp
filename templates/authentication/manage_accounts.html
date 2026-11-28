@@ -27,7 +27,7 @@
     /* ── Stat tiles ───────────────────────────────────────────── */
     .ma-stats {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
         gap: 14px;
         margin-bottom: 20px;
     }
@@ -57,6 +57,7 @@
     .ma-stat.managers { --stat-color:#5b21b6; --stat-bg:#ede9fe; }
     .ma-stat.employees{ --stat-color:#166534; --stat-bg:#f0fdf4; }
     .ma-stat.active   { --stat-color:#0f766e; --stat-bg:#f0fdfa; }
+    .ma-stat.hr       { --stat-color:#075985; --stat-bg:#e0f2fe; }
 
     /* ── Avatar + user cell ───────────────────────────────────── */
     .ma-user-cell { display: flex; align-items: center; gap: 10px; }
@@ -69,6 +70,7 @@
         background: #ede9fe; color: #5b21b6;
     }
     tr[data-role="employee"] .ma-avatar { background: #f0fdf4; color: #166534; }
+    tr[data-role="hr"] .ma-avatar { background: #e0f2fe; color: #075985; }
     .ma-user-cell .names { line-height: 1.25; min-width: 0; }
     .ma-user-cell .full-name { font-weight: 600; font-size: 13.5px; color: #0f172a; }
     .ma-user-cell .handle { font-size: 12px; color: #94a3b8; }
@@ -182,6 +184,12 @@
         <div class="icon"><i class="fas fa-user"></i></div>
         <div><div class="num">{{ total_employees }}</div><div class="label">Employees</div></div>
     </div>
+    {% if not manager_city %}
+    <div class="ma-stat hr">
+        <div class="icon"><i class="fas fa-id-badge"></i></div>
+        <div><div class="num">{{ total_hr }}</div><div class="label">HR</div></div>
+    </div>
+    {% endif %}
     <div class="ma-stat active">
         <div class="icon"><i class="fas fa-circle-check"></i></div>
         <div><div class="num">{{ total_active }}</div><div class="label">Active</div></div>
@@ -256,7 +264,9 @@
                       <select name="role" class="form-select" id="yourRole" required>
                           <option value="employee" selected>Employee</option>
                           <option value="manager">Manager</option>
+                          <option value="hr">Human Resources (HR)</option>
                       </select>
+                      <div class="field-hint" id="hrRoleHint" style="display:none"><i class="fas fa-eye"></i>Sees every city's records. Cannot add, edit or approve anything.</div>
                       <div class="invalid-feedback">Please select a role.</div>
                       {% endif %}
                     </div>
@@ -357,7 +367,7 @@
                 </thead>
                 <tbody>
                     {% for user in users %}
-                    <tr data-role="{% if user.is_staff %}manager{% else %}employee{% endif %}">
+                    <tr data-role="{% if user.is_staff %}manager{% elif user.hr_role %}hr{% else %}employee{% endif %}">
                         <td class="text-muted">{{ forloop.counter }}</td>
                         <td>
                             <div class="ma-user-cell">
@@ -381,6 +391,8 @@
                                 {% if user.profile.can_approve_reject %}
                                 <span class="header-role-badge amount-perm" title="Can approve/reject pending records in their own city"><i class="fas fa-square-check"></i> Approve</span>
                                 {% endif %}
+                            {% elif user.hr_role %}
+                                <span class="header-role-badge hr" title="Sees every city's records, view only"><i class="fas fa-id-badge"></i> HR</span>
                             {% else %}
                                 <span class="header-role-badge employee"><i class="fas fa-user"></i> Employee</span>
                             {% endif %}
@@ -773,6 +785,16 @@ function calculatePasswordStrength(password) {
 
     return strength;
 }
+
+// "Human Resources (HR)": explain the role under the dropdown.
+(function () {
+    var role = document.getElementById('yourRole');
+    var hint = document.getElementById('hrRoleHint');
+    if (!role || !hint) return;
+    function show() { hint.style.display = role.value === 'hr' ? '' : 'none'; }
+    role.addEventListener('change', show);
+    show();
+})();
 </script>
 
     <!-- Edit User Modals -->

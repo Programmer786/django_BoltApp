@@ -45,6 +45,9 @@ else
     echo "Copy already imported (version $DONE_VERSION) - skipping import."
 fi
 
+# Accounts created on this copy get ids the live app will never use (the sync keeps them).
+python manage.py reserve_copy_ids || echo "WARNING: could not reserve the copy's account ids."
+
 if [ -n "$LIVE_APP_DIR" ] && [ -d "$LIVE_APP_DIR/media" ]; then
     # -n: never overwrite files already in the Docker media volume.
     cp -rn "$LIVE_APP_DIR/media/." /app/media/ 2>/dev/null || true

@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from django.db.models import Q
 from base.utils import log_activity, get_manager_city
-from .models import Profile, Note
+from .models import HRAccount, Profile, Note
 
 
 def login_page(request):
@@ -312,7 +312,7 @@ def manage_accounts(request):
 
     # Manager sees only employees (not other staff/managers) of their own city
     if manager_city:
-        users_list = users_list.filter(is_staff=False, profile__city=manager_city)
+        users_list = users_list.filter(is_staff=False, profile__city=manager_city, hr_account__isnull=True)
 
     # Search filter: username / full name / email
     q = request.GET.get('q', '').strip()
@@ -331,7 +331,8 @@ def manage_accounts(request):
 
     total_accounts = users_list.count()
     total_managers = users_list.filter(is_staff=True).count()
-    total_employees = users_list.filter(is_staff=False).count()
+    total_hr = users_list.filter(hr_account__isnull=False).count()
+    total_employees = users_list.filter(is_staff=False, hr_account__isnull=True).count()
     total_active = users_list.filter(is_active=True).count()
 
     # Pagination
@@ -345,14 +346,17 @@ def manage_accounts(request):
         users = paginator.page(paginator.num_pages)
 
     # Flag each user: City/Region is locked once they have any records
+    hr_ids = set(HRAccount.objects.filter(user__in=list(users)).values_list('user_id', flat=True))
     for account in users:
         account.has_records = user_has_records(account)
+        account.hr_role = account.id in hr_ids
 
     context = {
         'users': users,
         'total_accounts': total_accounts,
         'total_managers': total_managers,
         'total_employees': total_employees,
+        'total_hr': total_hr,
         'total_active': total_active,
         'manager_city': manager_city,
         'search_q': q,
@@ -384,7 +388,7 @@ def edit_user(request, user_id):
     # Managers: can only edit employees (non-staff) belonging to their city
     if manager_city:
         user_city = getattr(getattr(user, 'profile', None), 'city', None)
-        if user.is_staff or user.is_superuser or user_city != manager_city:
+        if user.is_staff or user.is_superuser or user_city != manager_city or HRAccount.objects.filter(user=user).exists():
             messages.error(request, 'You can only edit employees in your city.')
             return redirect('manage_accounts')
     
@@ -491,7 +495,9 @@ def add_account(request):
         email = request.POST.get('email')
         password = request.POST.get('password')
         city = request.POST.get('city')
-        role = request.POST.get('role')  # 'manager' or 'employee'
+        role = request.POST.get('role')  # 'manager', 'employee' or 'hr'
+        if role not in ('manager', 'hr') or not request.user.is_superuser:
+            role = 'employee'  # only an admin may create managers and HR accounts
 
         # Managers can only add employees in their own city
         adding_manager_city = get_manager_city(request.user)
@@ -537,7 +543,9 @@ def add_account(request):
             # Update profile
             user.profile.city = city
             user.profile.save()
-            
+            if role == 'hr':
+                HRAccount.objects.create(user=user, created_by=request.user)
+
             # Get the email token from the user's profile
             email_token = user.profile.email_token
             if not email_token:

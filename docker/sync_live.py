@@ -16,7 +16,8 @@ On/off: the button on the WhatsApp Verification page writes CONTROL_FILE. While
 
 The live file is only ever READ (mounted read-only, opened with mode=ro).
 The copy is a mirror: changes made directly in the copy's mirrored tables are
-overwritten. The bot's own tables (wa_bot) and logins (sessions) are skipped.
+overwritten. The bot's own tables (wa_bot) and logins (sessions) are skipped,
+and so are accounts created on the copy (see base/copy_accounts.py).
 
 Usage: python docker/sync_live.py            (run forever)
        python docker/sync_live.py --once     (one sync now, then exit)
@@ -43,6 +44,9 @@ from django.core.management import call_command  # noqa: E402
 from django.db import connections, transaction  # noqa: E402
 from django.db.models import Count, Max  # noqa: E402
 
+from django.contrib.auth.models import User  # noqa: E402
+
+from base.copy_accounts import COPY_USER_ID_START  # noqa: E402
 from bootstrap import snapshot  # noqa: E402
 from fit_lengths import fit_lengths  # noqa: E402
 
@@ -58,7 +62,7 @@ ALWAYS_DIFF_BELOW = 5000  # rows: small tables are always diffed in full
 BATCH = 500
 
 SKIP_TABLES = {'django_session', 'django_migrations',
-               'certificates_equipmenttype'}  # only in the copy, so never mirrored from live
+               'certificates_equipmenttype', 'authentication_hraccount'}  # only in the copy, so never mirrored from live
 SKIP_APPS = {'wa_bot'}
 TIME_FIELDS = ('updated_at', 'timestamp', 'action_time', 'sent_at', 'last_login', 'date_joined', 'created_at')
 
@@ -100,6 +104,20 @@ def load_rows(model, alias):
     return {r[pk_i]: r for r in model._base_manager.using(alias).values_list(*names).iterator(chunk_size=2000)}
 
 
+def copy_owned(model, rows):
+    """Keys of rows that belong to accounts created on the copy (user id from
+    COPY_USER_ID_START up): the user, its profile and group links. The live app
+    doesn't have them, and they are never deleted or overwritten."""
+    if model is User:
+        return {pk for pk in rows if pk >= COPY_USER_ID_START}
+    names = [f.attname for f in model._meta.concrete_fields]
+    for f in model._meta.concrete_fields:
+        if f.is_relation and f.related_model is User and (f.one_to_one or model._meta.auto_created):
+            i = names.index(f.attname)
+            return {pk for pk, row in rows.items() if row[i] is not None and row[i] >= COPY_USER_ID_START}
+    return set()
+
+
 def apply_diff(model, cur, dst):
     """Make the copy's table equal to the snapshot's. Returns (ins, upd, dele)."""
     fields = model._meta.concrete_fields
@@ -109,6 +127,8 @@ def apply_diff(model, cur, dst):
 
     live = load_rows(model, 'live')
     copy = load_rows(model, 'default')
+    owned = copy_owned(model, copy)
+    copy = {pk: row for pk, row in copy.items() if pk not in owned}
     inserts = [pk for pk in live if pk not in copy]
     updates = [pk for pk, row in live.items() if pk in copy and copy[pk] != row]
     deletes = [pk for pk in copy if pk not in live]
