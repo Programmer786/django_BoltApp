@@ -352,6 +352,45 @@
 		}
 	</script>
 
+	{% if request.user.is_hr %}
+	<script>
+	// HR is view only: drop the row "Actions" menus (edit, hold, cancel...). A PDF
+	// download in a menu stays as its own button; a column left empty is hidden.
+	(function () {
+		function tidy() {
+			document.querySelectorAll('.dropdown-toggle').forEach(function (btn) {
+				if (btn.textContent.trim() !== 'Actions') return;
+				var box = btn.closest('.dropdown') || btn.parentNode;
+				box.querySelectorAll('.dropdown-menu a[href]').forEach(function (a) {
+					if (!/\/pdf\/?$/.test(a.getAttribute('href'))) return;
+					var pdf = document.createElement('a');
+					pdf.href = a.getAttribute('href');
+					pdf.target = '_blank';
+					pdf.className = 'btn btn-sm btn-outline-primary text-nowrap';
+					pdf.innerHTML = '<i class="fas fa-file-pdf me-1"></i> PDF';
+					box.parentNode.insertBefore(pdf, box);
+				});
+				box.remove();
+			});
+			document.querySelectorAll('table').forEach(function (table) {
+				var heads = Array.prototype.slice.call(table.querySelectorAll('thead th'));
+				heads.forEach(function (th, i) {
+					if (th.textContent.trim().toLowerCase() !== 'actions') return;
+					var cells = Array.prototype.map.call(table.querySelectorAll('tbody tr'), function (tr) {
+						return tr.children[i];
+					}).filter(Boolean);
+					if (cells.some(function (td) { return td.colSpan > 1 || td.textContent.trim() || td.querySelector('a, button, input, img'); })) return;
+					th.style.display = 'none';
+					cells.forEach(function (td) { td.style.display = 'none'; });
+				});
+			});
+		}
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tidy);
+		else tidy();
+	})();
+	</script>
+	{% endif %}
+
 </body>
 
 </html>
