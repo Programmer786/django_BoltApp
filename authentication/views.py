@@ -408,9 +408,12 @@ def edit_user(request, user_id):
             # changing it would mis-group their existing entries.
             if user_has_records(user):
                 city = profile.city
+            is_hr_account = HRAccount.objects.filter(user=user).exists()
+            if is_hr_account:
+                city = None  # HR sees every city
 
             # Basic validation
-            if not all([first_name, last_name, username, email, city]):
+            if not all([first_name, last_name, username, email]) or not (city or is_hr_account):
                 messages.error(request, 'All fields are required.')
                 return redirect('manage_accounts')
                 
@@ -498,6 +501,8 @@ def add_account(request):
         role = request.POST.get('role')  # 'manager', 'employee' or 'hr'
         if role not in ('manager', 'hr') or not request.user.is_superuser:
             role = 'employee'  # only an admin may create managers and HR accounts
+        if role == 'hr':
+            city = None  # HR sees every city, so it has none of its own
 
         # Managers can only add employees in their own city
         adding_manager_city = get_manager_city(request.user)

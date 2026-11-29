@@ -236,7 +236,7 @@
                       <div class="invalid-feedback">Please enter a valid email address.</div>
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-6" id="yourCityField">
                       <label for="yourCity" class="form-label">City / Region</label>
                       {% if manager_city %}
                       {# Manager: city is fixed to their own city — cannot be changed #}
@@ -381,7 +381,7 @@
                             </div>
                         </td>
                         <td class="text-muted">{{ user.email|default:'—' }}</td>
-                        <td>{{ user.profile.city|default:'—' }}</td>
+                        <td>{% if user.hr_role %}All cities{% else %}{{ user.profile.city|default:'—' }}{% endif %}</td>
                         <td>
                             {% if user.is_staff %}
                                 <span class="header-role-badge manager"><i class="fas fa-user-tie"></i> Manager</span>
@@ -786,12 +786,22 @@ function calculatePasswordStrength(password) {
     return strength;
 }
 
-// "Human Resources (HR)": explain the role under the dropdown.
+// "Human Resources (HR)": explain the role, and drop City / Region (HR sees every city).
 (function () {
     var role = document.getElementById('yourRole');
     var hint = document.getElementById('hrRoleHint');
+    var cityField = document.getElementById('yourCityField');
+    var city = document.getElementById('yourCity');
     if (!role || !hint) return;
-    function show() { hint.style.display = role.value === 'hr' ? '' : 'none'; }
+    function show() {
+        var hr = role.value === 'hr';
+        hint.style.display = hr ? '' : 'none';
+        if (cityField && city) {
+            cityField.style.display = hr ? 'none' : '';
+            city.required = !hr;
+            city.disabled = hr;  // a disabled field isn't sent
+        }
+    }
     role.addEventListener('change', show);
     show();
 })();
@@ -836,6 +846,13 @@ function calculatePasswordStrength(password) {
                             <div class="invalid-feedback">Please enter a valid email</div>
                         </div>
 
+                        {% if user.hr_role %}
+                        <div class="col-md-6">
+                            <label class="form-label">City / Region</label>
+                            <input type="text" class="form-control" value="All cities" disabled>
+                            <div class="field-hint"><i class="fas fa-eye"></i>HR sees every city's records.</div>
+                        </div>
+                        {% else %}
                         <div class="col-md-6">
                             <label for="editCity{{ user.id }}" class="form-label">City / Region</label>
                             <select name="city" class="form-select" id="editCity{{ user.id }}" required {% if user.has_records %}disabled{% endif %}>
@@ -851,6 +868,7 @@ function calculatePasswordStrength(password) {
                             {% endif %}
                             <div class="invalid-feedback">Please select a city/region</div>
                         </div>
+                        {% endif %}
 
                         {% if request.user.is_superuser and user.is_staff %}
                         {# Admin-only: grant this manager inline editing of Total/Paid Amount #}
