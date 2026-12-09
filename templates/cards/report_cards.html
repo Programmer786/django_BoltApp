@@ -59,6 +59,13 @@
                                 <option value="False" {% if request.GET.status == 'False' %}selected{% endif %}>Pending</option>
                             </select>
                         </div>
+                        <div class="col-md-1 col-12">
+                            <select name="payment" class="form-select" title="Payment">
+                                <option value="" {% if not request.GET.payment %}selected{% endif %}>Select All</option>
+                                <option value="paid" {% if request.GET.payment == 'paid' %}selected{% endif %}>Paid Amount</option>
+                                <option value="unpaid" {% if request.GET.payment == 'unpaid' %}selected{% endif %}>Unpaid Amount</option>
+                            </select>
+                        </div>
                         <div class="col-md-2 col-12">
                             <button class="btn btn-primary" type="submit">
                                 <i class="fa fa-search me-1"></i> Search

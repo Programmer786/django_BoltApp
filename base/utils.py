@@ -295,3 +295,15 @@ def safe_cell(value):
     if isinstance(value, str) and value.startswith(_FORMULA_LEAD_CHARS):
         return "'" + value
     return value
+
+
+def filter_by_payment(queryset, payment):
+    """The report pages' Payment dropdown: 'paid' keeps records with a Paid
+    Amount above 0, 'unpaid' keeps those with none (empty or 0), anything else
+    keeps all. Same rule as the Paid/Unpaid column of the Excel exports."""
+    from django.db.models import Q
+    if payment == 'paid':
+        return queryset.filter(amount__gt=0)
+    if payment == 'unpaid':
+        return queryset.filter(Q(amount__isnull=True) | Q(amount__lte=0))
+    return queryset

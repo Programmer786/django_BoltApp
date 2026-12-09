@@ -24,6 +24,7 @@ from reportlab.pdfgen import canvas
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 
+from base.utils import filter_by_payment
 from base.utils import (
     current_date, get_manager_city, get_next_numeric_sr_no, items_per_page,
     can_access_record, can_manage_record, assert_city_allowed, safe_cell,
@@ -223,6 +224,7 @@ def report_certificates(request):
             created_at__gte=twenty_four_hours_ago
         ).order_by('-cert_no')
 
+    certificate_list = filter_by_payment(certificate_list, request.GET.get('payment'))
     # Pagination
     paginator = Paginator(certificate_list, 50)
     page = request.GET.get('page', '1')
@@ -293,6 +295,7 @@ def export_certificates_csv(request):
     if equipment_type:
         certificate_list = certificate_list.filter(equipment_type__icontains=equipment_type)
     
+    certificate_list = filter_by_payment(certificate_list, request.GET.get('payment'))
     # Create the HttpResponse object with the appropriate Excel header
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename="certificates_export.xlsx"'

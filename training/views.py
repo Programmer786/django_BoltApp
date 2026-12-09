@@ -8,6 +8,7 @@ from django.core.paginator import PageNotAnInteger, EmptyPage, Paginator
 from django.contrib import messages
 from django.views.decorators.http import require_POST, require_http_methods
 from django.utils.timezone import now  # Make sure this import is present
+from base.utils import filter_by_payment
 from base.utils import (
     items_per_page, current_date, get_next_numeric_sr_no, get_manager_city,
     can_access_record, can_manage_record, assert_city_allowed, safe_cell,
@@ -225,6 +226,7 @@ def report_training(request):
             created_at__gte=twenty_four_hours_ago
         ).order_by('-card_no')
 
+    training_list = filter_by_payment(training_list, request.GET.get('payment'))
     # Pagination
     paginator = Paginator(training_list, 50)
     page = request.GET.get('page', '1')
@@ -295,6 +297,7 @@ def export_training_csv(request):
     if trade:
         training_list = training_list.filter(trade__icontains=trade)
 
+    training_list = filter_by_payment(training_list, request.GET.get('payment'))
     # Create the HttpResponse object with the appropriate Excel header
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename="trainings_export.xlsx"'
