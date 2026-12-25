@@ -43,6 +43,9 @@ ALLOWED_HOSTS = [
 ALLOWED_HOSTS += [h.strip() for h in os.getenv('EXTRA_ALLOWED_HOSTS', '').split(',') if h.strip()]
 # HTTPS addresses in front of the Docker copy, needed for form posts behind its proxy.
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+# docker.botlcrm.com: the Docker copy's own subdomain (botlcrm.com itself stays on the live app).
+ALLOWED_HOSTS += ['docker.botlcrm.com']
+CSRF_TRUSTED_ORIGINS += ['https://docker.botlcrm.com']
 
 LOGIN_URL = 'login'
 
