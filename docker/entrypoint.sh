@@ -17,8 +17,14 @@ IMPORT_VERSION=3
 MARKER=/app/media/.bolt_import
 DONE_VERSION=$(cut -d' ' -f1 "$MARKER" 2>/dev/null || echo none)
 
+# Once "Make this the main app" was clicked, this database is the real one:
+# never import, copy media or compare from the old app again.
+MAIN_APP=/app/media/.bolt_main_app
+
 NEED_IMPORT=no
-if [ "$(python docker/bootstrap.py is-empty)" = "yes" ]; then
+if [ -f "$MAIN_APP" ]; then
+    echo "This copy is the main app - no import from the old app."
+elif [ "$(python docker/bootstrap.py is-empty)" = "yes" ]; then
     NEED_IMPORT=yes
 elif [ "$DONE_VERSION" != "$IMPORT_VERSION" ]; then
     echo "Import method changed ($DONE_VERSION -> $IMPORT_VERSION) - re-importing the copy."
@@ -48,13 +54,13 @@ fi
 # Accounts created on this copy get ids the live app will never use (the sync keeps them).
 python manage.py reserve_copy_ids || echo "WARNING: could not reserve the copy's account ids."
 
-if [ -n "$LIVE_APP_DIR" ] && [ -d "$LIVE_APP_DIR/media" ]; then
+if [ ! -f "$MAIN_APP" ] && [ -n "$LIVE_APP_DIR" ] && [ -d "$LIVE_APP_DIR/media" ]; then
     # -n: never overwrite files already in the Docker media volume.
     cp -rn "$LIVE_APP_DIR/media/." /app/media/ 2>/dev/null || true
     echo "Media files synced from $LIVE_APP_DIR/media."
 fi
 
-if [ "${COMPARE_ON_START:-1}" = "1" ] && [ -f "$LIVE_DB" ]; then
+if [ ! -f "$MAIN_APP" ] && [ "${COMPARE_ON_START:-1}" = "1" ] && [ -f "$LIVE_DB" ]; then
     # Report only - a failure here must never stop the app from starting.
     python docker/compare_dbs.py "$LIVE_DB" || echo "Comparison could not run."
 fi

@@ -35,6 +35,15 @@ def _sync_control_path():
     return os.getenv('SYNC_CONTROL_FILE', os.path.join(str(django_settings.MEDIA_ROOT), '.bolt_sync_control.json'))
 
 
+def _main_app_path():
+    return os.getenv('MAIN_APP_FILE', os.path.join(str(django_settings.MEDIA_ROOT), '.bolt_main_app'))
+
+
+def is_main_app():
+    """True once an admin clicked "Make this the main app": the sync is then off for good."""
+    return os.path.exists(_main_app_path())
+
+
 def _read_sync_control():
     """The on/off button's saved state; no file means on."""
     try:
@@ -53,7 +62,8 @@ def _live_sync_status():
         data['at'] = datetime.fromisoformat(data['at'])
         data['interval_minutes'] = max(1, round(data.get('min_interval', 120) / 60))
         control = _read_sync_control()
-        data['enabled'] = control.get('enabled', True)
+        data['main_app'] = is_main_app()
+        data['enabled'] = control.get('enabled', True) and not data['main_app']
         turned_on_at = control.get('turned_on_at')
         data['first_sync_pending'] = bool(
             data['enabled'] and turned_on_at and datetime.fromisoformat(turned_on_at) > data['at'])
@@ -147,6 +157,10 @@ def save_settings(request):
 def toggle_sync(request):
     """The live data sync's on/off button. docker/sync_live.py watches this file."""
     enabled = request.POST.get('enabled') == '1'
+    if enabled and is_main_app():
+        messages.error(request, 'This copy is the main app, so the live data sync can never be turned on again. '
+                                'It would delete the records entered here.')
+        return redirect('wa_bot_page')
     control = _read_sync_control()
     if control.get('enabled', True) == enabled:  # stale page or double click
         return redirect('wa_bot_page')
@@ -166,6 +180,32 @@ def toggle_sync(request):
     log_activity(user=request.user, action=f'Turned live data sync {"ON" if enabled else "OFF"}', request=request)
     messages.success(request, 'Live data sync is ON. The first sync is starting now.' if enabled
                      else 'Live data sync is OFF. Nothing new will be copied until you turn it on.')
+    return redirect('wa_bot_page')
+
+
+@superuser_required
+@require_POST
+def make_main_app(request):
+    """Lock the live data sync off for good, before botlcrm.com moves to this copy."""
+    if request.POST.get('confirm') != 'MAIN':
+        messages.error(request, 'Type MAIN to confirm. Nothing was changed.')
+        return redirect('wa_bot_page')
+    if is_main_app():
+        return redirect('wa_bot_page')
+    try:
+        control = _read_sync_control()
+        control['enabled'] = False
+        path = _sync_control_path()
+        with open(path + '.tmp', 'w') as f:
+            json.dump(control, f)
+        os.replace(path + '.tmp', path)
+        with open(_main_app_path(), 'w') as f:
+            json.dump({'at': datetime.now(dt_timezone.utc).isoformat(), 'by': request.user.username}, f)
+    except OSError as e:
+        messages.error(request, f'Could not lock the live data sync: {e}')
+        return redirect('wa_bot_page')
+    log_activity(user=request.user, action='Made the Docker copy the main app (live data sync locked off)', request=request)
+    messages.success(request, 'This copy is now the main app. The live data sync is permanently off.')
     return redirect('wa_bot_page')
 
 

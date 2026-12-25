@@ -48,7 +48,12 @@
   <span id="statePill" class="state-pill state-{{ live_state }}"><span class="dot"></span><span id="stateText">{{ live_state|title }}</span></span>
 </div>
 
-{% if live_sync %}
+{% if live_sync.main_app %}
+<div class="alert alert-light border d-flex align-items-center gap-2 py-2 small">
+  <i class="fas fa-lock text-secondary"></i>
+  <span><strong>This copy is the main app.</strong> The live data sync is permanently off, so records entered here are never overwritten. The last sync was {{ live_sync.at|timesince }} ago.</span>
+</div>
+{% elif live_sync %}
 <div class="alert {% if live_sync.ok or not live_sync.enabled %}alert-light border{% else %}alert-warning{% endif %} d-flex align-items-center gap-2 py-2 small">
   <i class="fas fa-sync-alt {% if not live_sync.enabled %}text-secondary{% elif live_sync.ok %}text-success{% else %}text-warning{% endif %}"></i>
   {% if not live_sync.enabled %}
@@ -68,6 +73,12 @@
     <input type="hidden" name="enabled" value="{% if live_sync.enabled %}0{% else %}1{% endif %}">
     <span class="badge rounded-pill {% if live_sync.enabled %}bg-success{% else %}bg-secondary{% endif %}">Sync {% if live_sync.enabled %}ON{% else %}OFF{% endif %}</span>
     <button type="submit" class="btn btn-sm rounded-pill {% if live_sync.enabled %}btn-outline-danger{% else %}btn-success{% endif %}">Turn {% if live_sync.enabled %}OFF{% else %}ON{% endif %}</button>
+  </form>
+  <form method="post" action="{% url 'wa_bot_make_main_app' %}" class="flex-shrink-0"
+        onsubmit="var v=prompt('Make this copy the main app?\n\nThe live data sync will be switched off FOR GOOD. Do this only after the last sync has copied everything, just before botlcrm.com moves here.\n\nType MAIN to confirm.'); if(v===null) return false; this.confirm.value=v; return true;">
+    {% csrf_token %}
+    <input type="hidden" name="confirm" value="">
+    <button type="submit" class="btn btn-sm btn-outline-dark rounded-pill"><i class="fas fa-lock me-1"></i>Make this the main app</button>
   </form>
 </div>
 {% endif %}

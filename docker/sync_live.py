@@ -55,6 +55,9 @@ SNAP = os.path.join(tempfile.gettempdir(), 'sync_live.sqlite3')
 MARKER = os.getenv('IMPORT_MARKER', '/app/media/.bolt_import')
 STATUS_FILE = os.getenv('SYNC_STATUS_FILE', '/app/media/.bolt_sync.json')
 CONTROL_FILE = os.getenv('SYNC_CONTROL_FILE', '/app/media/.bolt_sync_control.json')
+# Written by "Make this the main app": from then on this copy owns its data and
+# the sync (a mirror of the old app) must never run again, or it would delete it.
+MAIN_APP_FILE = os.getenv('MAIN_APP_FILE', '/app/media/.bolt_main_app')
 CONTROL_POLL = 3  # seconds between looks at the on/off button
 POLL = int(os.getenv('SYNC_POLL_SECONDS', '30'))
 MIN_INTERVAL = int(os.getenv('SYNC_MIN_INTERVAL', '60'))
@@ -232,7 +235,15 @@ def read_control(previous):
         return previous
 
 
+def is_main_app():
+    return os.path.exists(MAIN_APP_FILE)
+
+
 def main():
+    if is_main_app():
+        log('this copy is the main app - the live data sync is permanently off')
+        while True:  # stay up quietly so the container isn't restarted in a loop
+            time.sleep(3600)
     if '--once' in sys.argv:
         sync_once()
         return
@@ -243,6 +254,10 @@ def main():
     force = False  # True from the moment the button is turned on until that first sync runs
     log('sync is', 'ON' if control[0] else 'OFF')
     while True:
+        if is_main_app():
+            log('this copy became the main app - the live data sync is now permanently off')
+            while True:
+                time.sleep(3600)
         previous, control = control, read_control(control)
         enabled, turned_on_at = control
         if enabled != previous[0]:
@@ -256,7 +271,7 @@ def main():
                 due = sig != last_sig and time.monotonic() - last_sync >= MIN_INTERVAL
                 if sig and (force or due):
                     time.sleep(3)  # let an in-progress write finish
-                    if file_signature() == sig:
+                    if file_signature() == sig and not is_main_app():
                         force = False
                         sync_once()
                         last_sig, last_sync = sig, time.monotonic()
